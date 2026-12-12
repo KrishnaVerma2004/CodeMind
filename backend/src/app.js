@@ -1,3 +1,4 @@
+import fs from 'fs';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
@@ -7,23 +8,26 @@ import cookieParser from 'cookie-parser';
 import env from './config/env.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
-// Route imports
+// Core Auth & Workspace route imports
 import authRoutes from './routes/authRoutes.js';
 import workspaceRoutes from './routes/workspaceRoutes.js';
-import repositoryRoutes from './routes/repositoryRoutes.js';
-import analysisRoutes from './routes/analysisRoutes.js';
-import codeReviewRoutes from './routes/codeReviewRoutes.js';
-import securityRoutes from './routes/securityRoutes.js';
-import architectureRoutes from './routes/architectureRoutes.js';
-import apiIntelligenceRoutes from './routes/apiIntelligenceRoutes.js';
-import testGeneratorRoutes from './routes/testGeneratorRoutes.js';
-import refactoringRoutes from './routes/refactoringRoutes.js';
-import dependencyRoutes from './routes/dependencyRoutes.js';
-import chatRoutes from './routes/chatRoutes.js';
-import collaborationRoutes from './routes/collaborationRoutes.js';
-import evolutionRoutes from './routes/evolutionRoutes.js';
-import reportRoutes from './routes/reportRoutes.js';
-import dashboardRoutes from './routes/dashboardRoutes.js';
+
+const optionalRoutes = [
+  ['/api/repositories', './routes/repositoryRoutes.js'],
+  ['/api/analysis', './routes/analysisRoutes.js'],
+  ['/api/code-review', './routes/codeReviewRoutes.js'],
+  ['/api/security', './routes/securityRoutes.js'],
+  ['/api/architecture', './routes/architectureRoutes.js'],
+  ['/api/api-intelligence', './routes/apiIntelligenceRoutes.js'],
+  ['/api/tests', './routes/testGeneratorRoutes.js'],
+  ['/api/refactoring', './routes/refactoringRoutes.js'],
+  ['/api/dependencies', './routes/dependencyRoutes.js'],
+  ['/api/chat', './routes/chatRoutes.js'],
+  ['/api/collaboration', './routes/collaborationRoutes.js'],
+  ['/api/evolution', './routes/evolutionRoutes.js'],
+  ['/api/reports', './routes/reportRoutes.js'],
+  ['/api/dashboard', './routes/dashboardRoutes.js'],
+];
 
 const app = express();
 
@@ -71,20 +75,14 @@ app.get('/api/health', (req, res) => {
 // Mount Module Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/workspaces', workspaceRoutes);
-app.use('/api/repositories', repositoryRoutes);
-app.use('/api/analysis', analysisRoutes);
-app.use('/api/code-review', codeReviewRoutes);
-app.use('/api/security', securityRoutes);
-app.use('/api/architecture', architectureRoutes);
-app.use('/api/api-intelligence', apiIntelligenceRoutes);
-app.use('/api/tests', testGeneratorRoutes);
-app.use('/api/refactoring', refactoringRoutes);
-app.use('/api/dependencies', dependencyRoutes);
-app.use('/api/chat', chatRoutes);
-app.use('/api/collaboration', collaborationRoutes);
-app.use('/api/evolution', evolutionRoutes);
-app.use('/api/reports', reportRoutes);
-app.use('/api/dashboard', dashboardRoutes);
+
+for (const [mountPath, routeFile] of optionalRoutes) {
+  const resolvedUrl = new URL(routeFile, import.meta.url);
+  if (fs.existsSync(resolvedUrl)) {
+    const { default: router } = await import(resolvedUrl.href);
+    app.use(mountPath, router);
+  }
+}
 
 // 404 Route Handler
 app.use('*', (req, res) => {

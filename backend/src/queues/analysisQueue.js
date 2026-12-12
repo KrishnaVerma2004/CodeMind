@@ -1,9 +1,13 @@
 import { Queue, Worker } from 'bullmq';
 import { getRedisClient, isRedisConnected } from '../config/redis.js';
-import { AnalysisPipeline } from '../services/analysisPipeline.js';
 
 let analysisQueue = null;
 let analysisWorker = null;
+
+async function runAnalysisPipeline(analysisId) {
+  const { AnalysisPipeline } = await import('../services/analysisPipeline.js');
+  return AnalysisPipeline.run(analysisId);
+}
 
 export function initQueue() {
   const redis = getRedisClient();
@@ -24,7 +28,7 @@ export function initQueue() {
         'analysis-jobs',
         async (job) => {
           console.log(`[Queue Worker] Processing analysis job ${job.data.analysisId}...`);
-          return AnalysisPipeline.run(job.data.analysisId);
+          return runAnalysisPipeline(job.data.analysisId);
         },
         { connection: redis }
       );
@@ -45,7 +49,7 @@ export async function addAnalysisJob(analysisId) {
   setImmediate(async () => {
     try {
       console.log(`[Direct Async Runner] Starting analysis for ${analysisId}...`);
-      await AnalysisPipeline.run(analysisId);
+      await runAnalysisPipeline(analysisId);
     } catch (error) {
       console.error(`[Direct Async Runner Error] ${error.message}`);
     }
